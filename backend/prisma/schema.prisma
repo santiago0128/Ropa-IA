@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String    @id @default(uuid())
+  email                 String    @unique
+  passwordHash          String    @map("password_hash")
+  name                  String
+  avatarUrl             String?   @map("avatar_url")
+  subscriptionTier      String    @default("FREE") @map("subscription_tier")
+  subscriptionExpiresAt DateTime? @map("subscription_expires_at")
+  creditsRemaining      Int       @default(5) @map("credits_remaining")
+  // Perfil personal para personalización de outfits
+  gender                String?
+  age                   Int?
+  stylePreferences      String    @default("[]") @map("style_preferences")
+  onboardingCompleted   Boolean   @default(false) @map("onboarding_completed")
+  // Usuario demo: créditos ilimitados, sin restricciones
+  isDemo                Boolean   @default(false) @map("is_demo")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  clothingItems ClothingItem[]
+  outfits       Outfit[]
+  subscriptions Subscription[]
+  usageLogs     UsageLog[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model ClothingItem {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  name        String
+  category    String
+  color       String
+  brand       String?
+  imageUrl    String?  @map("image_url")
+  tags        String   @default("[]")
+  seasons     String   @default("[]")
+  timesWorn   Int      @default(0) @map("times_worn")
+  lastWornAt  DateTime? @map("last_worn_at")
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outfits OutfitItems[]
+
+  @@map("clothing_items")
+}
+
+model Outfit {
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  name         String
+  occasion     String?
+  season       String?
+  aiGenerated  Boolean   @default(false) @map("ai_generated")
+  aiPromptUsed String?   @map("ai_prompt_used")
+  aiResponse   String?   @map("ai_response")
+  rating       Int?
+  notes        String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items OutfitItems[]
+
+  @@map("outfits")
+}
+
+model OutfitItems {
+  outfitId       String @map("outfit_id")
+  clothingItemId String @map("clothing_item_id")
+
+  outfit       Outfit       @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  clothingItem ClothingItem @relation(fields: [clothingItemId], references: [id], onDelete: Cascade)
+
+  @@id([outfitId, clothingItemId])
+  @@map("outfit_items")
+}
+
+model Subscription {
+  id                   String    @id @default(uuid())
+  userId               String    @map("user_id")
+  plan                 String
+  status               String
+  stripeSubscriptionId String?   @unique @map("stripe_subscription_id")
+  stripeCustomerId     String?   @map("stripe_customer_id")
+  currentPeriodStart   DateTime? @map("current_period_start")
+  currentPeriodEnd     DateTime? @map("current_period_end")
+  cancelAtPeriodEnd    Boolean   @default(false) @map("cancel_at_period_end")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+model UsageLog {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  actionType  String   @map("action_type")
+  creditsUsed Int      @default(1) @map("credits_used")
+  metadata    String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("usage_logs")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
