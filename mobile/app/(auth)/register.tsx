@@ -11,6 +11,32 @@ import { useAuthStore } from '../../stores/authStore';
 import Toast from 'react-native-toast-message';
 import { COLORS, RADIUS, SHADOWS, SPACING, TYPOGRAPHY } from '../../constants/theme';
 
+type InputFieldProps = {
+  icon: any;
+  label: string;
+  field: string;
+  focusedField: string | null;
+  onFocus: (field: string) => void;
+  onBlur: () => void;
+  [key: string]: any;
+};
+
+const InputField = ({ icon, label, field, focusedField, onFocus, onBlur, ...props }: InputFieldProps) => (
+  <View style={styles.fieldWrap}>
+    <Text style={styles.fieldLabel}>{label}</Text>
+    <View style={[styles.inputWrap, focusedField === field && styles.inputWrapFocused]}>
+      <Ionicons name={icon} size={18} color={focusedField === field ? COLORS.primary : COLORS.textMuted} style={styles.inputIcon} />
+      <TextInput
+        style={styles.input}
+        placeholderTextColor={COLORS.textMuted}
+        onFocus={() => onFocus(field)}
+        onBlur={onBlur}
+        {...props}
+      />
+    </View>
+  </View>
+);
+
 export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -41,22 +67,6 @@ export default function RegisterScreen() {
     }
   };
 
-  const InputField = ({ icon, label, field, ...props }: any) => (
-    <View style={styles.fieldWrap}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={[styles.inputWrap, focusedField === field && styles.inputWrapFocused]}>
-        <Ionicons name={icon} size={18} color={focusedField === field ? COLORS.primary : COLORS.textMuted} style={styles.inputIcon} />
-        <TextInput
-          style={styles.input}
-          placeholderTextColor={COLORS.textMuted}
-          onFocus={() => setFocusedField(field)}
-          onBlur={() => setFocusedField(null)}
-          {...props}
-        />
-      </View>
-    </View>
-  );
-
   return (
     <LinearGradient colors={['#1E1B4B', '#312E81', '#4C1D95']} style={styles.gradient}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -76,6 +86,9 @@ export default function RegisterScreen() {
               icon="person-outline"
               label="Nombre"
               field="name"
+              focusedField={focusedField}
+              onFocus={setFocusedField}
+              onBlur={() => setFocusedField(null)}
               value={name}
               onChangeText={setName}
               autoCapitalize="words"
@@ -86,6 +99,9 @@ export default function RegisterScreen() {
               icon="mail-outline"
               label="Email"
               field="email"
+              focusedField={focusedField}
+              onFocus={setFocusedField}
+              onBlur={() => setFocusedField(null)}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"

@@ -10,6 +10,7 @@ const clothingRoutes = require('./routes/clothing.routes');
 const outfitRoutes = require('./routes/outfit.routes');
 const subscriptionRoutes = require('./routes/subscription.routes');
 const userRoutes = require('./routes/user.routes');
+const advisorRoutes = require('./routes/advisor.routes');
 const { errorHandler } = require('./middleware/error.middleware');
 const { generalLimiter } = require('./middleware/rateLimiter.middleware');
 
@@ -43,11 +44,33 @@ app.use('/api/users', userRoutes);
 app.use('/api/clothing', clothingRoutes);
 app.use('/api/outfits', outfitRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
+app.use('/api/advisor', advisorRoutes);
 
 app.use(errorHandler);
 
-app.listen(PORT, '0.0.0.0', () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT} in ${process.env.NODE_ENV} mode`);
 });
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`Puerto ${PORT} ocupado. Liberando y reintentando en 2s...`);
+    const { execSync } = require('child_process');
+    try {
+      // Mata el proceso que usa el puerto en Windows
+      execSync(`for /f "tokens=5" %a in ('netstat -aon ^| findstr :${PORT}') do taskkill /F /PID %a`, { shell: 'cmd.exe', stdio: 'ignore' });
+    } catch {}
+    setTimeout(() => {
+      server.close();
+      server.listen(PORT, '0.0.0.0');
+    }, 2000);
+  } else {
+    console.error('Error de servidor:', err.message);
+    process.exit(1);
+  }
+});
+
+process.on('SIGTERM', () => server.close());
+process.on('SIGINT', () => server.close());
 
 module.exports = app;

@@ -27,24 +27,66 @@ const GENDER_LABELS = {
 const STYLE_LABELS = {
   CLASSIC: 'clásico', CASUAL: 'casual', STREETWEAR: 'streetwear/urbano', FORMAL: 'formal',
   SPORTY: 'deportivo', BOHEMIAN: 'bohemio', MINIMALIST: 'minimalista', TRENDY: 'trendy',
+  ANDROGYNOUS: 'andrógino — mezcla prendas masculinas y femeninas libremente, sin restricciones de género',
+  FEMININE_EDGE: 'femenino bold — prendas femeninas con actitud fuerte, atrevidas y con carácter',
+  MASCULINE_SOFT: 'masculino suave — prendas típicamente masculinas combinadas con toques delicados o románticos',
+  GENDER_FREE: 'sin género — cualquier prenda sin importar si es "para hombre" o "para mujer", total libertad de expresión',
 };
 
-const generateOutfit = async ({ clothingItems, occasion, season, preferences, mode = 'single', userProfile = {} }) => {
-  const itemsWithImages = clothingItems.filter(i => i.imageUrl);
-  const itemsTextOnly = clothingItems.filter(i => !i.imageUrl);
+// Filtra prendas que encajan con el estilo preferido del usuario
+const filterByPreferences = (items, stylePreferences) => {
+  if (!stylePreferences?.length) return items;
+
+  const styleTagMap = {
+    FORMAL: ['formal', 'elegante', 'oficina', 'traje', 'camisa', 'corbata', 'blazer'],
+    CASUAL: ['casual', 'cómodo', 'relajado', 'jeans', 'camiseta', 't-shirt'],
+    SPORTY: ['deporte', 'deportivo', 'sport', 'running', 'gym', 'athletic'],
+    STREETWEAR: ['streetwear', 'urbano', 'hoodie', 'sudadera', 'sneakers', 'urban'],
+    MINIMALIST: ['minimalista', 'básico', 'simple', 'neutro', 'blanco', 'negro', 'gris'],
+    TRENDY: ['trendy', 'moda', 'moderno', 'fashionable', 'estampado'],
+    BOHEMIAN: ['bohemio', 'boho', 'floral', 'étnico', 'hippie'],
+    CLASSIC: ['clásico', 'tradicional', 'oxford', 'polo', 'chino'],
+    // Estilos de expresión — no filtran por género, incluyen todo
+    ANDROGYNOUS: [],
+    FEMININE_EDGE: ['femenino', 'falda', 'vestido', 'blusa', 'tacón', 'floral', 'encaje'],
+    MASCULINE_SOFT: ['camisa', 'pantalón', 'chino', 'polo', 'sweater'],
+    GENDER_FREE: [],
+  };
+
+  // Si el usuario tiene estilos de expresión libre, no filtrar prendas — incluir todo
+  const hasOpenStyle = stylePreferences.some(s => ['ANDROGYNOUS', 'GENDER_FREE'].includes(s));
+  if (hasOpenStyle) return items;
+
+  const preferredKeywords = stylePreferences.flatMap(s => styleTagMap[s] || []);
+  if (!preferredKeywords.length) return items;
+
+  const scored = items.map(item => {
+    const text = [item.name, item.category, item.description, ...parseJsonField(item.tags)]
+      .join(' ').toLowerCase();
+    const score = preferredKeywords.filter(k => text.includes(k)).length;
+    return { item, score };
+  });
+
+  // Ordenar por score pero mantener todos (solo priorizar, no excluir)
+  return scored.sort((a, b) => b.score - a.score).map(s => s.item);
+};
+
+const generateOutfit = async ({ clothingItems, occasion, vibe, season, preferences, userProfile = {}, recentItemIds = [], totalWardrobe = 0 }) => {
+  // 1. Filtrar por preferencias de estilo del usuario
+  const filteredItems = filterByPreferences(clothingItems, userProfile.stylePreferences);
+
+  // 2. Separar prendas con y sin imagen
+  const itemsWithImages = filteredItems.filter(i => i.imageUrl);
+  const itemsTextOnly = filteredItems.filter(i => !i.imageUrl);
 
   const userContent = [];
 
-  // Añadir imágenes con sus IDs claramente
   for (const item of itemsWithImages.slice(0, 15)) {
     try {
       const base64 = await getImageBase64(item.imageUrl);
       if (!base64) { itemsTextOnly.push(item); continue; }
       const mediaType = item.imageUrl.toLowerCase().includes('.png') ? 'image/png' : 'image/jpeg';
-      userContent.push({
-        type: 'image_url',
-        image_url: { url: `data:${mediaType};base64,${base64}`, detail: 'low' },
-      });
+      userContent.push({ type: 'image_url', image_url: { url: `data:${mediaType};base64,${base64}`, detail: 'low' } });
       userContent.push({ type: 'text', text: buildClothingDescription(item) });
     } catch {
       itemsTextOnly.push(item);
@@ -58,86 +100,75 @@ const generateOutfit = async ({ clothingItems, occasion, season, preferences, mo
     });
   }
 
-  const allItemIds = clothingItems.map(i => `"${i.id}"`).join(', ');
+  const allItemIds = filteredItems.map(i => `"${i.id}"`).join(', ');
 
-  const occasionText = occasion ? `OCASIÓN: ${occasion}` : 'OCASIÓN: No especificada (sugiere la más apropiada)';
-  const seasonText = season ? `TEMPORADA: ${season}` : 'TEMPORADA: No especificada (sugiere la más apropiada)';
-  const preferencesText = preferences ? `PREFERENCIAS ADICIONALES: ${preferences}` : '';
+  // 3. Construir contexto
+  const occasionText = occasion ? `OCASIÓN: ${occasion}` : 'OCASIÓN: No especificada';
+  const vibeText = vibe ? `FEELING/ESTILO DESEADO: "${vibe}" — PRIORIDAD MÁXIMA. Cada outfit DEBE reflejar este feeling.` : '';
+  const seasonText = season ? `TEMPORADA: ${season}` : '';
+  const preferencesText = preferences ? `PREFERENCIAS DEL USUARIO: ${preferences}` : '';
 
-  // Contexto del perfil personal
   const genderText = userProfile.gender && userProfile.gender !== 'PREFER_NOT'
-    ? `GÉNERO: ${GENDER_LABELS[userProfile.gender] || userProfile.gender}`
-    : '';
+    ? `GÉNERO: ${GENDER_LABELS[userProfile.gender] || userProfile.gender}` : '';
   const ageText = userProfile.age ? `EDAD: ${userProfile.age} años` : '';
   const stylesText = userProfile.stylePreferences?.length
-    ? `ESTILOS PREFERIDOS: ${userProfile.stylePreferences.map(s => STYLE_LABELS[s] || s).join(', ')}`
-    : '';
+    ? `ESTILOS PREFERIDOS: ${userProfile.stylePreferences.map(s => STYLE_LABELS[s] || s).join(', ')}` : '';
   const profileSection = [genderText, ageText, stylesText].filter(Boolean).join('\n');
+  const profileContext = profileSection ? `\nPERFIL DEL USUARIO:\n${profileSection}` : '';
+
+  // 4. Contexto de variedad basado en historial
+  const wardrobeSize = totalWardrobe || filteredItems.length;
+  const recentText = recentItemIds.length > 0
+    ? `PRENDAS USADAS RECIENTEMENTE (últimos 14 días): [${recentItemIds.map(id => `"${id}"`).join(', ')}]
+REGLA DE VARIEDAD: El armario tiene ${wardrobeSize} prendas en total. ${
+  wardrobeSize < 10
+    ? 'El armario es pequeño, se permite repetir prendas pero intenta variar la combinación.'
+    : wardrobeSize < 20
+    ? 'Evita usar las mismas 3+ prendas recientes en el mismo outfit.'
+    : 'Prioriza prendas que NO están en la lista de recientes. Solo usa una prenda reciente por outfit como máximo, salvo que el usuario lo pida.'
+}`
+    : 'No hay historial reciente — usa las mejores combinaciones disponibles.';
 
   const rules = `
 REGLAS OBLIGATORIAS:
-- Un outfit es una combinación coherente de prendas que una persona usa al mismo tiempo
-- MÁXIMO 1 prenda por categoría similar: solo 1 pantalón/falda, solo 1 camisa/top, solo 1 zapato, solo 1 abrigo
-- NUNCA incluyas 2 pantalones, 2 camisas, 2 zapatos o 2 prendas del mismo tipo en el mismo outfit
-- Un outfit completo típico: 1 top + 1 bottom (o vestido) + 1 calzado + opcionalmente 1 accesorio/gorra/bolso
+- Genera EXACTAMENTE 5 outfits, cada uno diferente al resto
+- MÁXIMO 1 prenda por categoría: 1 pantalón/falda, 1 top, 1 calzado, opcionalmente 1 abrigo/accesorio
 - Solo usa IDs de esta lista: [${allItemIds}]
-- Para reunión/trabajo formal: colores sobrios (azul, negro, gris, blanco, beige), sin rotos, sin estampados llamativos
-- Para casual: puedes combinar colores y estilos creativamente
-- Elige las prendas que MEJOR combinan entre sí en color, estilo y formalidad`;
+- Cada outfit debe tener un score del 1 al 5 (5 = más recomendado para la ocasión/feeling)
+- Ordénalos de mayor a menor score (el primero es el más recomendado)
+- Para reunión/trabajo formal: colores sobrios, sin rotos, sin estampados llamativos
+- ${recentText}`;
 
-  const profileContext = profileSection ? `\nPERFIL DEL USUARIO:\n${profileSection}` : '';
-
-  const singlePrompt = `Eres un estilista personal experto que crea looks únicos y personalizados. Analiza las prendas con sus IDs y crea EL MEJOR look posible.
+  const prompt = `Eres un estilista personal experto. Analiza el armario y genera los 5 mejores outfits posibles.
 
 ${occasionText}
+${vibeText}
 ${seasonText}
 ${preferencesText}${profileContext}
 ${rules}
-
-Responde SOLO con este JSON válido:
-{
-  "outfit_name": "nombre creativo del outfit",
-  "selected_item_ids": ["id_exacto_1", "id_exacto_2"],
-  "occasion": "ocasión del outfit",
-  "season": "temporada",
-  "style_explanation": "explica por qué elegiste ESTAS prendas específicas y no otras",
-  "styling_tips": ["consejo 1", "consejo 2", "consejo 3"],
-  "color_harmony": "describe la armonía de colores"
-}`;
-
-  const multiplePrompt = `Eres un estilista personal experto que crea looks únicos y personalizados. Analiza las prendas y crea MÚLTIPLES looks diferentes que se vean bien.
-
-${occasionText}
-${seasonText}
-${preferencesText}${profileContext}
-${rules}
-
-REGLAS ADICIONALES PARA MÚLTIPLES OUTFITS:
-- Crea entre 3 y 5 outfits completamente diferentes entre sí
-- NINGÚN outfit puede tener la misma combinación de prendas que otro
-- Varía los estilos: un outfit más formal, uno más casual, etc.
-- Cada outfit debe tener un nombre único y diferente
 
 Responde SOLO con este JSON válido:
 {
   "outfits": [
     {
-      "outfit_name": "nombre único",
-      "selected_item_ids": ["id1", "id2"],
-      "occasion": "ocasión sugerida",
+      "outfit_name": "nombre creativo",
+      "score": 5,
+      "rank_reason": "por qué este es el mejor (1 frase corta)",
+      "selected_item_ids": ["id1", "id2", "id3"],
+      "occasion": "ocasión",
       "season": "temporada",
-      "style_explanation": "por qué funciona y qué lo hace único",
-      "styling_tips": ["consejo 1", "consejo 2"],
+      "style_explanation": "por qué funciona este look",
+      "styling_tips": ["tip 1", "tip 2"],
       "color_harmony": "armonía de colores"
     }
   ]
 }`;
 
-  userContent.push({ type: 'text', text: mode === 'multiple' ? multiplePrompt : singlePrompt });
+  userContent.push({ type: 'text', text: prompt });
 
   const response = await client.chat.completions.create({
     model: AI_MODEL,
-    max_completion_tokens: mode === 'multiple' ? 2048 : 1024,
+    max_completion_tokens: 2500,
     messages: [{ role: 'user', content: userContent }],
     response_format: { type: 'json_object' },
   });

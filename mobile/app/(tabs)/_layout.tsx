@@ -118,6 +118,22 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="calendar"
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <AnimatedTabIcon focused={focused} icon="calendar-outline" iconFocused="calendar" label="Historial" />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="advisor"
+        options={{
+          tabBarIcon: ({ focused }) => (
+            <AnimatedTabIcon focused={focused} icon="chatbubble-ellipses-outline" iconFocused="chatbubble-ellipses" label="Asesor" />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           tabBarIcon: ({ focused }) => (
@@ -142,14 +158,14 @@ const tabStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 2,
-    minWidth: 60,
+    minWidth: 40,
   },
   label: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '600',
     color: COLORS.tabInactive,
-    marginTop: 3,
-    letterSpacing: 0.2,
+    marginTop: 2,
+    letterSpacing: 0,
   },
   labelActive: {
     color: COLORS.tabActive,
@@ -165,7 +181,7 @@ const tabStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     bottom: Platform.OS === 'ios' ? 16 : 8,
-    width: 72,
+    width: 56,
   },
   centerBtn: {
     width: 58,

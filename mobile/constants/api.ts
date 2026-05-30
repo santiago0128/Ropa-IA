@@ -4,6 +4,7 @@ export const QUERY_KEYS = {
   ME: ['me'],
   CLOTHING: ['clothing'],
   OUTFITS: ['outfits'],
+  CALENDAR: ['calendar'],
   SUBSCRIPTION: ['subscription'],
   STATS: ['stats'],
 };

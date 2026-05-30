@@ -20,6 +20,10 @@ const STYLE_OPTIONS = [
   { id: 'BOHEMIAN', label: 'Bohemio', desc: 'Libre y creativo', icon: 'leaf-outline' as const },
   { id: 'MINIMALIST', label: 'Minimalista', desc: 'Simple y sofisticado', icon: 'remove-circle-outline' as const },
   { id: 'TRENDY', label: 'Trendy', desc: 'A la moda siempre', icon: 'star-outline' as const },
+  { id: 'ANDROGYNOUS', label: 'Andrógino', desc: 'Mezcla lo masculino y femenino', icon: 'swap-horizontal-outline' as const },
+  { id: 'FEMININE_EDGE', label: 'Femenino Bold', desc: 'Femenino con actitud y fuerza', icon: 'rose-outline' as const },
+  { id: 'MASCULINE_SOFT', label: 'Masculino Suave', desc: 'Masculino con toques delicados', icon: 'color-filter-outline' as const },
+  { id: 'GENDER_FREE', label: 'Sin género', desc: 'Fluido, sin reglas de moda', icon: 'infinite-outline' as const },
 ];
 
 const GENDER_OPTIONS: { id: Gender; label: string; icon: keyof typeof Ionicons.glyphMap; desc: string }[] = [

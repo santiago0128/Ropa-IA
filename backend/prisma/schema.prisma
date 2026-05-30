@@ -3,130 +3,144 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "sqlserver"
   url      = env("DATABASE_URL")
 }
 
 model User {
-  id                    String    @id @default(uuid())
-  email                 String    @unique
-  passwordHash          String    @map("password_hash")
-  name                  String
-  avatarUrl             String?   @map("avatar_url")
-  subscriptionTier      String    @default("FREE") @map("subscription_tier")
+  id                    String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  email                 String    @unique @db.NVarChar(255)
+  passwordHash          String    @map("password_hash") @db.NVarChar(255)
+  name                  String    @db.NVarChar(255)
+  avatarUrl             String?   @map("avatar_url") @db.NVarChar(500)
+  subscriptionTier      String    @default("FREE") @map("subscription_tier") @db.NVarChar(50)
   subscriptionExpiresAt DateTime? @map("subscription_expires_at")
   creditsRemaining      Int       @default(5) @map("credits_remaining")
-  // Perfil personal para personalización de outfits
-  gender                String?
+  gender                String?   @db.NVarChar(50)
   age                   Int?
-  stylePreferences      String    @default("[]") @map("style_preferences")
+  stylePreferences      String    @default("[]") @map("style_preferences") @db.NVarChar(Max)
   onboardingCompleted   Boolean   @default(false) @map("onboarding_completed")
-  // Usuario demo: créditos ilimitados, sin restricciones
   isDemo                Boolean   @default(false) @map("is_demo")
   createdAt             DateTime  @default(now()) @map("created_at")
   updatedAt             DateTime  @updatedAt @map("updated_at")
 
-  clothingItems ClothingItem[]
-  outfits       Outfit[]
-  subscriptions Subscription[]
-  usageLogs     UsageLog[]
-  refreshTokens RefreshToken[]
+  clothingItems   ClothingItem[]
+  outfits         Outfit[]
+  subscriptions   Subscription[]
+  usageLogs       UsageLog[]
+  refreshTokens   RefreshToken[]
+  outfitCalendar  OutfitCalendar[]
 
   @@map("users")
 }
 
 model ClothingItem {
-  id          String   @id @default(uuid())
-  userId      String   @map("user_id")
-  name        String
-  category    String
-  color       String
-  brand       String?
-  imageUrl    String?  @map("image_url")
-  tags        String   @default("[]")
-  seasons     String   @default("[]")
-  timesWorn   Int      @default(0) @map("times_worn")
+  id          String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  userId      String    @map("user_id") @db.UniqueIdentifier
+  name        String    @db.NVarChar(255)
+  category    String    @db.NVarChar(100)
+  color       String    @db.NVarChar(100)
+  brand       String?   @db.NVarChar(255)
+  imageUrl    String?   @map("image_url") @db.NVarChar(500)
+  tags        String    @default("[]") @db.NVarChar(Max)
+  seasons     String    @default("[]") @db.NVarChar(Max)
+  timesWorn   Int       @default(0) @map("times_worn")
   lastWornAt  DateTime? @map("last_worn_at")
-  description String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  description String?   @db.NVarChar(Max)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
-  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   outfits OutfitItems[]
 
   @@map("clothing_items")
 }
 
 model Outfit {
-  id           String    @id @default(uuid())
-  userId       String    @map("user_id")
-  name         String
-  occasion     String?
-  season       String?
-  aiGenerated  Boolean   @default(false) @map("ai_generated")
-  aiPromptUsed String?   @map("ai_prompt_used")
-  aiResponse   String?   @map("ai_response")
+  id           String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  userId       String   @map("user_id") @db.UniqueIdentifier
+  name         String   @db.NVarChar(255)
+  occasion     String?  @db.NVarChar(100)
+  season       String?  @db.NVarChar(100)
+  aiGenerated  Boolean  @default(false) @map("ai_generated")
+  aiPromptUsed String?  @map("ai_prompt_used") @db.NVarChar(Max)
+  aiResponse   String?  @map("ai_response") @db.NVarChar(Max)
   rating       Int?
-  notes        String?
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  notes        String?  @db.NVarChar(Max)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
-  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items OutfitItems[]
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  items          OutfitItems[]
+  calendarDays   OutfitCalendar[]
 
   @@map("outfits")
 }
 
 model OutfitItems {
-  outfitId       String @map("outfit_id")
-  clothingItemId String @map("clothing_item_id")
+  outfitId       String @map("outfit_id") @db.UniqueIdentifier
+  clothingItemId String @map("clothing_item_id") @db.UniqueIdentifier
 
-  outfit       Outfit       @relation(fields: [outfitId], references: [id], onDelete: Cascade)
-  clothingItem ClothingItem @relation(fields: [clothingItemId], references: [id], onDelete: Cascade)
+  outfit       Outfit       @relation(fields: [outfitId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  clothingItem ClothingItem @relation(fields: [clothingItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([outfitId, clothingItemId])
   @@map("outfit_items")
 }
 
 model Subscription {
-  id                   String    @id @default(uuid())
-  userId               String    @map("user_id")
-  plan                 String
-  status               String
-  stripeSubscriptionId String?   @unique @map("stripe_subscription_id")
-  stripeCustomerId     String?   @map("stripe_customer_id")
+  id                   String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  userId               String    @map("user_id") @db.UniqueIdentifier
+  plan                 String    @db.NVarChar(50)
+  status               String    @db.NVarChar(50)
+  stripeSubscriptionId String?   @unique @map("stripe_subscription_id") @db.NVarChar(255)
+  stripeCustomerId     String?   @map("stripe_customer_id") @db.NVarChar(255)
   currentPeriodStart   DateTime? @map("current_period_start")
   currentPeriodEnd     DateTime? @map("current_period_end")
   cancelAtPeriodEnd    Boolean   @default(false) @map("cancel_at_period_end")
   createdAt            DateTime  @default(now()) @map("created_at")
   updatedAt            DateTime  @updatedAt @map("updated_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@map("subscriptions")
 }
 
 model UsageLog {
-  id          String   @id @default(uuid())
-  userId      String   @map("user_id")
-  actionType  String   @map("action_type")
+  id          String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  userId      String   @map("user_id") @db.UniqueIdentifier
+  actionType  String   @map("action_type") @db.NVarChar(100)
   creditsUsed Int      @default(1) @map("credits_used")
-  metadata    String?
+  metadata    String?  @db.NVarChar(Max)
   createdAt   DateTime @default(now()) @map("created_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@map("usage_logs")
 }
 
 model RefreshToken {
-  id        String   @id @default(uuid())
-  userId    String   @map("user_id")
-  token     String   @unique
+  id        String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  userId    String   @map("user_id") @db.UniqueIdentifier
+  token     String   @unique @db.NVarChar(500)
   expiresAt DateTime @map("expires_at")
   createdAt DateTime @default(now()) @map("created_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@map("refresh_tokens")
+}
+
+model OutfitCalendar {
+  id        String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  userId    String   @map("user_id") @db.UniqueIdentifier
+  outfitId  String   @map("outfit_id") @db.UniqueIdentifier
+  wornDate  DateTime @map("worn_date")
+  notes     String?  @db.NVarChar(500)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  outfit Outfit @relation(fields: [outfitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("outfit_calendar")
 }
